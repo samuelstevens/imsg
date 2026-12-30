@@ -31,6 +31,11 @@ struct RPCBridgeSnapshot: Sendable {
     self.error = error
   }
 
+  static let disabled = RPCBridgeSnapshot(
+    probed: false, ready: false, bridgeVersion: nil, v2Ready: nil, registryAvailable: nil,
+    eventPathUsable: false, selectors: [:], error: "The bridge is disabled in read-only mode."
+  )
+
   static let unavailable = RPCBridgeSnapshot(
     probed: false,
     ready: false,
@@ -131,19 +136,23 @@ extension RPCServer {
     async let database = databaseResources.snapshot()
     async let bridge = bridgeSnapshot()
     let (databaseSnapshot, bridgeSnapshot) = try await (database, bridge)
+    let supported = rpcSupportedMethods(readOnly: readOnly)
     return [
       "version": IMsgVersion.current,
       "protocol_version": kRPCProtocolVersion,
       "database": databaseSnapshot.dictionary,
       "bridge": bridgeSnapshot.dictionary,
       "contacts": ["available": !contactResolver.cached.contactsUnavailable],
-      "methods": rpcUsableMethods(database: databaseSnapshot, bridge: bridgeSnapshot),
-      "supported_methods": kSupportedRPCMethods,
+      "methods": supported.filter {
+        $0.isUsable(database: databaseSnapshot, bridge: bridgeSnapshot)
+      }.flatMap(\.names),
+      "supported_methods": supported.flatMap(\.names),
     ]
   }
 
   func bridgeSnapshot() async throws -> RPCBridgeSnapshot {
     try Task.checkCancellation()
+    guard !readOnly else { return .disabled }
     guard isBridgeReady() else { return .unavailable }
     do {
       return RPCBridgeSnapshot(

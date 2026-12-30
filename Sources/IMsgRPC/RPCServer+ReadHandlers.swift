@@ -43,6 +43,38 @@ extension RPCServer {
       id: id, result: try GroupPayload(chatInfo: info, participants: participants).asDictionary())
   }
 
+  func handleAttachmentsRead(id: Any?, params: [String: Any]) async throws {
+    let params = try RPCParameters(
+      params, method: "attachments.read", supportedKeys: ["message_id", "index"])
+    guard let messageID = try params.int64("message_id"), messageID > 0 else {
+      throw RPCError.invalidParams("message_id must be a positive integer")
+    }
+    guard let index = try params.integer("index"), index >= 0 else {
+      throw RPCError.invalidParams("index must be a non-negative integer")
+    }
+    let store = try await databaseResources.require().store
+    let attachments = try store.attachments(for: messageID)
+    guard attachments.indices.contains(index) else {
+      throw RPCError.invalidParams("Attachment not found for this message and index")
+    }
+    let attachment = attachments[index]
+    let data: Data
+    do {
+      data = try store.readAttachment(attachment, maxBytes: 16 * 1024 * 1024)
+    } catch CocoaError.fileReadTooLarge {
+      throw RPCError.internalError("Attachment exceeds 16 MiB")
+    } catch {
+      throw RPCError.internalError("Attachment unavailable")
+    }
+    respond(
+      id: id,
+      result: [
+        "mime_type": attachment.mimeType,
+        "total_bytes": data.count,
+        "data_base64": data.base64EncodedString(),
+      ])
+  }
+
   func handleMessagesHistory(id: Any?, params: [String: Any]) async throws {
     let params = try RPCParameters(
       params,
@@ -65,7 +97,7 @@ extension RPCServer {
     let participants = try params.stringArray("participants") ?? []
     let startISO = try params.string("start")
     let endISO = try params.string("end")
-    let options = try RPCMessageOptions(params)
+    let options = try RPCMessageOptions(params, readOnly: readOnly)
     let database = try await databaseResources.require()
     let store = database.store
     let filter = try MessageFilter.fromISO(

@@ -10,8 +10,10 @@ public actor IMsgRPCServer {
   private let server: RPCServer
   private var started = false
 
+  /// With readOnly enabled the server exposes only local reads and watch subscriptions.
   public init(
     databasePath: String = MessageStore.defaultPath,
+    readOnly: Bool = false,
     verbose: Bool = false,
     output: any RPCOutput = RPCWriter(),
     contactResolver: any ContactResolving = NoOpContactResolver()
@@ -19,6 +21,7 @@ public actor IMsgRPCServer {
     self.server = RPCServer(
       databasePath: databasePath,
       verbose: verbose,
+      readOnly: readOnly,
       output: output,
       contactResolver: contactResolver
     )

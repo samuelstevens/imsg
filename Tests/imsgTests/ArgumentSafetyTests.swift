@@ -81,12 +81,12 @@ func registeredOptionsRequireValuesAndHonorHelp() async throws {
       .flatMap(CompletionGenerator.names)
     let reserved = Set(names + globalNames + ["--help", "-h"])
     for (index, argument) in signature.arguments.enumerated() {
+      let partial = command + Array(targets.prefix(index))
       for tail in [[], [""], [" \t"], ["--", " "]] {
-        expectUsageError(router, command + targets.prefix(index) + tail, naming: argument.label)
+        expectUsageError(router, partial + tail, naming: argument.label)
       }
       for value in ["-", "-1.5", "-1001234567"] {
-        let parsed = try router.program.resolve(
-          arguments: command + targets.prefix(index) + [value])
+        let parsed = try router.program.resolve(arguments: partial + [value])
         #expect(parsed.parsedValues.argument(index) == value)
       }
     }

@@ -5,6 +5,14 @@ description: "Long-running JSON-RPC 2.0 over stdio for chats, history, watch, an
 
 `imsg rpc` exposes the read and send surfaces over JSON-RPC 2.0 on stdin/stdout. It's designed for agents and gateways that want a single long-lived process for chats, history, send, and watch — without a TCP port, daemon, or system service.
 
+## Read-only sessions
+
+Use `imsg rpc --read-only` for a client that only needs local data. In Swift, pass `readOnly: true` to `IMsgRPCServer`. The default remains unchanged.
+
+Read-only sessions allow `initialize`, `status`, local chat and message queries, `attachments.read`, `message.send_status`, and local watch subscriptions. They do not probe the bridge. Both method lists in `initialize` and `status` omit disabled methods. Calls to disabled methods, including `send`, `read` (mark as read), and all bridge methods, return `-32601`. Requests for `convert_attachments: true` return `-32602` because conversion writes cached files.
+
+This flag limits the RPC interface, not the permissions of the process. A client can still read messages and attachments. Only give trusted clients access to the transport.
+
 ## Transport
 
 - One JSON object per line on stdin (request) and stdout (response/notification).
@@ -344,6 +352,17 @@ Result:
 
 The `attachments` array remains present on every message and is populated only
 when `attachments` is true.
+
+### `attachments.read`
+
+Read one original attachment without giving the client direct access to the Messages directory. First request `messages.history` with `attachments: true`. Pass the message's numeric `id` as `message_id` and the zero-based `index` in its `attachments` array. No file path is accepted.
+
+```json
+{"jsonrpc":"2.0","id":7,"method":"attachments.read","params":{"message_id":42,"index":0}}
+{"jsonrpc":"2.0","id":7,"result":{"mime_type":"text/plain","total_bytes":3,"data_base64":"YWJj"}}
+```
+
+The result contains the stored MIME type, the actual byte count and the original bytes encoded as Base64. Treat the bytes and MIME type as untrusted. No conversion or download occurs. Only regular files up to 16 MiB under the `Attachments` directory next to the database are eligible. Symlinks and parent traversal are rejected. Missing or invalid selectors return `-32602`; unavailable or oversized files return `-32603`. An attachment can disappear between listing and reading it.
 
 ### `messages.search`
 

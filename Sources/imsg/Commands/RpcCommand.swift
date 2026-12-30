@@ -24,10 +24,18 @@ enum RpcCommand {
     abstract: "Run JSON-RPC over stdin/stdout",
     discussion: nil,
     signature: CommandSignatures.withRuntimeFlags(
-      CommandSignature(options: CommandSignatures.baseOptions())
+      CommandSignature(
+        options: CommandSignatures.baseOptions(),
+        flags: [
+          .make(
+            label: "readOnly", names: [.long("read-only")],
+            help: "Allow local reads and watch subscriptions only")
+        ]
+      )
     ),
     usageExamples: [
       "imsg rpc",
+      "imsg rpc --read-only",
       "imsg rpc --db ~/Library/Messages/chat.db",
     ]
   ) { values, runtime in
@@ -45,6 +53,7 @@ enum RpcCommand {
     let contacts = await contactResolverFactory()
     let server = IMsgRPCServer(
       databasePath: dbPath,
+      readOnly: values.flag("readOnly"),
       verbose: runtime.verbose,
       contactResolver: contacts
     )

@@ -51,11 +51,14 @@ struct RPCMessageOptions: Sendable {
   let includeAttachments: Bool
   let attachmentOptions: AttachmentQueryOptions
 
-  init(_ params: RPCParameters) throws {
+  init(_ params: RPCParameters, readOnly: Bool) throws {
     includeEditHistory = try params.boolean("include_edit_history") ?? false
     includeAttachments = try params.boolean("attachments") ?? false
-    attachmentOptions = AttachmentQueryOptions(
-      convertUnsupported: try params.boolean("convert_attachments") ?? false)
+    let convert = try params.boolean("convert_attachments") ?? false
+    guard !readOnly || !convert else {
+      throw RPCError.invalidParams("convert_attachments is unavailable in read-only mode")
+    }
+    attachmentOptions = AttachmentQueryOptions(convertUnsupported: convert)
   }
 
   func payloads(

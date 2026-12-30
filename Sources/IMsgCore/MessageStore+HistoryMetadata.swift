@@ -23,7 +23,7 @@ extension MessageStore {
         FROM message_attachment_join maj
         JOIN attachment a ON a.ROWID = maj.attachment_id
         WHERE maj.message_id IN (\(placeholders))
-        ORDER BY maj.message_id ASC
+        ORDER BY maj.message_id ASC, a.ROWID ASC
         """
       let bindings: [Binding?] = batch.map { $0 }
       try withConnection { db in

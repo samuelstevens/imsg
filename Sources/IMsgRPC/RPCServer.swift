@@ -54,6 +54,7 @@ final class RPCServer: @unchecked Sendable {
   let output: RPCOutput
   let subscriptions: SubscriptionStore
   let verbose: Bool
+  let readOnly: Bool
   let sendMessage: (MessageSendOptions) throws -> MessageSendOptions
   let resolveSentMessage: SentMessageResolver
   let bridgeInvoker: BridgeInvoker
@@ -81,6 +82,7 @@ final class RPCServer: @unchecked Sendable {
   init(
     store: MessageStore,
     verbose: Bool,
+    readOnly: Bool = false,
     output: RPCOutput = RPCWriter(),
     sendMessage: @escaping (MessageSendOptions) throws -> MessageSendOptions = {
       try MessageSender().sendResolvingRoute($0)
@@ -128,6 +130,7 @@ final class RPCServer: @unchecked Sendable {
       )
     }
   ) {
+    self.readOnly = readOnly
     self.databaseResources = RPCDatabaseResourceOwner(store: store)
     self.subscriptions = SubscriptionStore(limit: 64)
     self.verbose = verbose
@@ -154,6 +157,7 @@ final class RPCServer: @unchecked Sendable {
   init(
     databasePath: String,
     verbose: Bool,
+    readOnly: Bool = false,
     output: RPCOutput = RPCWriter(),
     storeFactory: @escaping RPCMessageStoreFactory = { try MessageStore(path: $0) },
     sendMessage: @escaping (MessageSendOptions) throws -> MessageSendOptions = {
@@ -198,6 +202,7 @@ final class RPCServer: @unchecked Sendable {
       )
     }
   ) {
+    self.readOnly = readOnly
     self.databaseResources = RPCDatabaseResourceOwner(path: databasePath, factory: storeFactory)
     self.subscriptions = SubscriptionStore(limit: 64)
     self.verbose = verbose

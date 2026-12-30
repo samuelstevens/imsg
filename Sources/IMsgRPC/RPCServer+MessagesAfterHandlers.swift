@@ -40,7 +40,7 @@ extension RPCServer {
       limit = 100
     }
 
-    let options = try RPCMessageOptions(params)
+    let options = try RPCMessageOptions(params, readOnly: readOnly)
     let database = try await databaseResources.require()
     let store = database.store
     let page = try store.messagesAfterPage(

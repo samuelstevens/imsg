@@ -44,7 +44,7 @@ struct RPCBridgeRequirement: Sendable, Equatable {
 
 enum RPCDispatchRoute: Sendable, Equatable {
   case initialize, status, chatsList, chatsGet, messagesStats, messagesHistory, messagesSearch
-  case messagesAfter, watchSubscribe, bridgeEventsSubscribe, watchUnsubscribe
+  case attachmentsRead, messagesAfter, watchSubscribe, bridgeEventsSubscribe, watchUnsubscribe
   case send, sendTracked, sendRich, sendAttachment
   case sendMultipart, sendSticker, sendBalloon, messagesScheduled, pollSend, pollVote, pollUnvote
   case tapback, typing, read, messageEdit, messageUnsend, messageDelete
@@ -52,6 +52,17 @@ enum RPCDispatchRoute: Sendable, Equatable {
   case groupRename, groupSetIcon, groupAddParticipant, groupRemoveParticipant, groupLeave
   case contactsShouldShare, contactsShare, contactsSetNamePhoto, handlesCheck
   case icloudStatus, icloudSync
+
+  var allowedInReadOnlyMode: Bool {
+    switch self {
+    case .initialize, .status, .chatsList, .chatsGet, .messagesStats, .messagesHistory,
+      .messagesSearch, .messagesAfter, .messagesScheduled, .attachmentsRead, .messageSendStatus,
+      .watchSubscribe, .watchUnsubscribe:
+      true
+    default:
+      false
+    }
+  }
 }
 
 struct RPCMethodDescriptor: Sendable, Equatable {
@@ -115,6 +126,8 @@ let rpcMethodDescriptors: [RPCMethodDescriptor] = [
     "messages.stats", route: .messagesStats, lane: .read, database: [.ready]),
   RPCMethodDescriptor(
     "messages.history", route: .messagesHistory, lane: .read, database: [.ready]),
+  RPCMethodDescriptor(
+    "attachments.read", route: .attachmentsRead, lane: .read, database: [.ready]),
   RPCMethodDescriptor(
     "messages.search", route: .messagesSearch, lane: .read, database: [.ready]),
   RPCMethodDescriptor(
@@ -223,10 +236,13 @@ let rpcMethodDescriptors: [RPCMethodDescriptor] = [
     bridge: .selector("icloudSync", requiresRegistry: false), macOSOnly: true),
 ]
 
-package let kSupportedRPCMethods: [String] =
-  rpcMethodDescriptors
-  .filter(\.isCompiledForCurrentPlatform)
-  .flatMap(\.names)
+package let kSupportedRPCMethods = rpcSupportedMethods(readOnly: false).flatMap(\.names)
+
+func rpcSupportedMethods(readOnly: Bool) -> [RPCMethodDescriptor] {
+  rpcMethodDescriptors.filter {
+    $0.isCompiledForCurrentPlatform && (!readOnly || $0.route.allowedInReadOnlyMode)
+  }
+}
 
 private let rpcMethodByName: [String: RPCMethodDescriptor] = {
   var result: [String: RPCMethodDescriptor] = [:]
@@ -241,15 +257,6 @@ func rpcRequestLane(for method: String) -> RPCRequestLane {
     return .control
   }
   return descriptor.lane
-}
-
-func rpcUsableMethods(
-  database: RPCDatabaseSnapshot,
-  bridge: RPCBridgeSnapshot
-) -> [String] {
-  rpcMethodDescriptors
-    .filter { $0.isUsable(database: database, bridge: bridge) }
-    .flatMap(\.names)
 }
 
 let rpcDispatchRoutes: [String: RPCDispatchRoute] = {

@@ -12,6 +12,7 @@ private struct AttachmentQuery {
       FROM message_attachment_join maj
       JOIN attachment a ON a.ROWID = maj.attachment_id
       WHERE maj.message_id = ?
+      ORDER BY a.ROWID ASC
       """
     self.bindings = [messageID.rawValue]
   }
@@ -34,6 +35,26 @@ private struct AudioTranscriptionQuery {
 }
 
 extension MessageStore {
+  package func readAttachment(_ attachment: AttachmentMeta, maxBytes: Int) throws -> Data {
+    let database = SecurePath.absoluteLexicalPath(path)
+    let directory = (database as NSString).deletingLastPathComponent
+    let root = (directory as NSString).appendingPathComponent("Attachments")
+    let file = SecurePath.absoluteLexicalPath(attachment.originalPath)
+    guard attachment.originalPath.hasPrefix("/"), file.hasPrefix(root + "/"),
+      !file.utf8.contains(0), !file.split(separator: "/").contains("..")
+    else {
+      throw CocoaError(.fileReadNoPermission)
+    }
+    let handle = try AttachmentSource.openFile(at: file)
+    defer { try? handle.close() }
+    let size = try handle.seekToEnd()
+    guard size <= maxBytes else { throw CocoaError(.fileReadTooLarge) }
+    try handle.seek(toOffset: 0)
+    let data = try handle.read(upToCount: Int(size)) ?? Data()
+    guard data.count == size else { throw CocoaError(.fileReadUnknown) }
+    return data
+  }
+
   public func attachments(
     for messageID: Int64,
     options: AttachmentQueryOptions = .default

@@ -21,7 +21,7 @@ extension RPCServer {
     let participants = try params.stringArray("participants") ?? []
     let startISO = try params.string("start")
     let endISO = try params.string("end")
-    let options = try RPCMessageOptions(params)
+    let options = try RPCMessageOptions(params, readOnly: readOnly)
     let includeReactions = try params.boolean("include_reactions") ?? false
     let debounceInterval = try watchDebounceIntervalParam(params)
     let bufferLimit = try params.integer("buffer_limit", aliases: ["bufferLimit"]) ?? 256

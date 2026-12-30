@@ -33,6 +33,8 @@ display. RPC read methods populate the array only when their documented
 
 When an attachment is referenced in `chat.db` but the underlying file has been pruned (Messages can age out big files), `missing` is `true` and `original_path` may be empty.
 
+RPC clients that cannot open these paths can request [the original bytes](rpc.md#attachments-read) by message ID and attachment index. The limit is 16 MiB per file.
+
 ## Converted variants
 
 ```bash

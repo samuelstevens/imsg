@@ -18,7 +18,7 @@ extension RPCServer {
     let id = request.id
 
     do {
-      guard let route = rpcDispatchRoutes[method] else {
+      guard let route = rpcDispatchRoutes[method], !readOnly || route.allowedInReadOnlyMode else {
         if !request.isNotification {
           output.sendError(id: id, error: RPCError.methodNotFound(method))
         }
@@ -37,6 +37,8 @@ extension RPCServer {
         try await handleMessagesStats(id: id, params: params)
       case .messagesHistory:
         try await handleMessagesHistory(id: id, params: params)
+      case .attachmentsRead:
+        try await handleAttachmentsRead(id: id, params: params)
       case .messagesSearch:
         try await handleMessagesSearch(id: id, params: params)
       case .messagesAfter:
